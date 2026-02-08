@@ -1,33 +1,50 @@
-import moment, { Moment } from "moment";
+import { addDays, addWeeks, addMonths, addYears, getYear, isAfter, isBefore, isSameDay as isSameDayFns} from "date-fns";
 import { DATE_UNIT_TYPES } from "./constants";
 
-export function getCurrentYear() {
-  return moment().year();
+export function getCurrentYear(): number {
+  return getYear(new Date());
 }
 
-export function add(date: Moment | Date, amount: number, type = DATE_UNIT_TYPES.DAYS): Date {
-  if (!(date instanceof Date) || isNaN(date.getTime())) {
-    throw new Error('Invalid date provided');
+export function add(
+  date: Date,
+  amount: number,
+  type: DATE_UNIT_TYPES = DATE_UNIT_TYPES.DAYS,
+): Date {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    throw new Error("Invalid date provided");
   }
-  if (typeof amount !== 'number' || isNaN(amount)) {
-    throw new Error('Invalid amount provided');
+  if (typeof amount !== "number" || Number.isNaN(amount)) {
+    throw new Error("Invalid amount provided");
   }
-  return moment(date).add(amount, type).toDate();
-}
 
-export function isWithinRange(date: Moment | Date, from: Moment | Date, to: Moment | Date): boolean {
-  if (moment(from).isAfter(to)) {
-    throw new Error('Invalid range: from date must be before to date');
+  // Case matching on type to determine which fns add function to use
+  switch (type) {
+    case DATE_UNIT_TYPES.WEEKS:
+      return addWeeks(date, amount);
+    case DATE_UNIT_TYPES.MONTHS:
+        return addMonths(date, amount);
+    case DATE_UNIT_TYPES.YEARS:
+          return addYears(date, amount);
+    case DATE_UNIT_TYPES.DAYS:
+    // Default to days if type is invalid or not provided
+    default:
+      return addDays(date, amount);
   }
-  return moment(date).isBetween(from, to);
 }
 
-export function isDateBefore(date: Moment | Date, compareDate: Moment | Date): boolean {
-  return moment(date).isBefore(compareDate);
+export function isWithinRange(date: Date, from: Date, to: Date): boolean {
+  if (isAfter(from, to)) {
+    throw new Error("Invalid range: from date must be before to date");
+  }
+  return isAfter(date, from) && isBefore(date, to);
 }
 
-export function isSameDay(date: Moment | Date, compareDate: Moment | Date): boolean {
-  return moment(date).isSame(compareDate, 'day');
+export function isDateBefore(date: Date, compareDate: Date): boolean {
+  return isBefore(date, compareDate);
+}
+
+export function isSameDay(date: Date, compareDate: Date): boolean {
+  return isSameDayFns(date, compareDate);
 }
 
 // Simulates fetching holidays from an API
@@ -35,15 +52,15 @@ export async function getHolidays(year: number): Promise<Date[]> {
   return new Promise((resolve) => {
     setTimeout(() => {
       resolve([
-        new Date(year, 0, 1), // New Year's Day
-        new Date(year, 11, 25), // Christmas
-        new Date(year, 11, 31), // New Year's Eve
+        new Date(year, 0, 1),
+        new Date(year, 11, 25),
+        new Date(year, 11, 31),
       ]);
     }, 100);
   });
 }
 
-export async function isHoliday(date: Moment | Date): Promise<boolean> {
-  const holidays = await getHolidays(moment(date).year());
-  return holidays.some(holiday => isSameDay(date, holiday));
+export async function isHoliday(date: Date): Promise<boolean> {
+  const holidays = await getHolidays(date.getFullYear());
+  return holidays.some((h) => isSameDayFns(h, date));
 }
